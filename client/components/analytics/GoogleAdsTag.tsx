@@ -1,6 +1,5 @@
 "use client";
 
-import Script from "next/script";
 import { useEffect } from "react";
 import {
   GADS_CALL_LABEL,
@@ -15,7 +14,12 @@ import { setForwardingNumber } from "./trackedPhoneStore";
 const WCM_POLL_INTERVAL_MS = 250;
 const WCM_POLL_TIMEOUT_MS = 15000;
 
-function sendClickConversion(label: string, eventName: "phone_click" | "whatsapp_click", href: string) {
+function sendClickConversion(
+  label: string,
+  eventName: "phone_click" | "whatsapp_click",
+  href: string,
+  linkText: string,
+) {
   const gtag = window.gtag;
   if (typeof gtag !== "function") return;
 
@@ -26,7 +30,10 @@ function sendClickConversion(label: string, eventName: "phone_click" | "whatsapp
     });
   }
   gtag("event", eventName, {
+    send_to: GADS_ID,
+    event_category: "contact",
     link_url: href,
+    ...(linkText ? { link_text: linkText } : {}),
     transport_type: "beacon",
   });
 }
@@ -43,10 +50,12 @@ function useClickConversions() {
       if (!anchor) return;
 
       const href = anchor.getAttribute("href") ?? "";
+      const linkText = (anchor.textContent?.trim() || anchor.getAttribute("aria-label")?.trim() || "").slice(0, 100);
+
       if (href.toLowerCase().startsWith("tel:")) {
-        sendClickConversion(GADS_TEL_CLICK_LABEL, "phone_click", href);
+        sendClickConversion(GADS_TEL_CLICK_LABEL, "phone_click", href, linkText);
       } else if (/wa\.me|whatsapp/i.test(href)) {
-        sendClickConversion(GADS_WA_CLICK_LABEL, "whatsapp_click", href);
+        sendClickConversion(GADS_WA_CLICK_LABEL, "whatsapp_click", href, linkText);
       }
       // Navigasyon engellenmez (preventDefault yok).
     };
@@ -88,41 +97,13 @@ function useWebsiteCallNumber() {
   }, []);
 }
 
-function buildInlineScript(): string {
-  const lines = [
-    "window.dataLayer = window.dataLayer || [];",
-    "function gtag(){dataLayer.push(arguments);}",
-    "window.gtag = gtag;",
-    "gtag('js', new Date());",
-    `gtag('config', ${JSON.stringify(GADS_ID)});`,
-  ];
-  if (GADS_CALL_LABEL) {
-    lines.push(
-      `gtag('config', ${JSON.stringify(`${GADS_ID}/${GADS_CALL_LABEL}`)}, { phone_conversion_number: ${JSON.stringify(BUSINESS_PHONE)} });`,
-    );
-  }
-  return lines.join("\n");
-}
-
 function GoogleAdsTagInner() {
   useClickConversions();
   useWebsiteCallNumber();
-
-  return (
-    <>
-      <Script
-        id="google-ads-gtag"
-        src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(GADS_ID)}`}
-        strategy="afterInteractive"
-      />
-      <Script id="google-ads-gtag-init" strategy="afterInteractive">
-        {buildInlineScript()}
-      </Script>
-    </>
-  );
+  return null;
 }
 
-/** NEXT_PUBLIC_GADS_ID boşsa hiçbir şey render etmez ve hiçbir script yüklemez. */
+/** GADS_ID boşsa hiçbir şey çalıştırmaz. */
 export default function GoogleAdsTag() {
   if (!GADS_ENABLED) return null;
   return <GoogleAdsTagInner />;

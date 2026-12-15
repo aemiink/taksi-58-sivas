@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import GoogleAdsTag from "@/components/analytics/GoogleAdsTag";
+import { buildGtagInitScript, GADS_ENABLED, GADS_ID } from "@/lib/google-ads";
 import { OG_IMAGE_URL, SITE_URL } from "@/lib/site";
 
 const siteUrl = SITE_URL;
@@ -224,6 +225,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="tr">
       <head>
+        {GADS_ENABLED && (
+          <>
+            <script async src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(GADS_ID)}`} />
+            <script dangerouslySetInnerHTML={{ __html: buildGtagInitScript() }} />
+          </>
+        )}
         <meta name="geo.region" content="TR-58" />
         <meta name="geo.placename" content="Sivas" />
         <meta name="geo.position" content="39.7477;37.0179" />
